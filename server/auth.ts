@@ -30,20 +30,15 @@ export const sessionMiddleware = session({
   },
 });
 
-export function requireAuth(req: Request, res: Response, next: NextFunction) {
-  if (!req.session.userId) {
-    return res.status(401).json({ error: "Authentication required" });
-  }
+// With auth disabled, every request is treated as an already-authenticated admin user.
+export function requireAuth(_req: Request, _res: Response, next: NextFunction) {
   next();
 }
 
-export function getCurrentUser(req: Request) {
-  if (!req.session.userId) {
-    return null;
-  }
+export function getCurrentUser(_req: Request) {
   return {
-    id: req.session.userId,
-    email: req.session.userEmail,
-    name: req.session.userName,
+    id: 1,
+    email: "admin@example.com",
+    name: "Admin",
   };
 }

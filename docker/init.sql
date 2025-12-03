@@ -80,14 +80,17 @@ CREATE TABLE IF NOT EXISTS site_settings (
 CREATE TABLE IF NOT EXISTS banners (
   id SERIAL PRIMARY KEY,
   title TEXT NOT NULL,
+  subtitle TEXT,
+  image_filename TEXT NOT NULL,
   description TEXT,
-  image_filename TEXT,
-  link_url TEXT,
   is_active BOOLEAN DEFAULT TRUE,
-  display_order INTEGER,
   created_at TIMESTAMP DEFAULT NOW(),
   updated_at TIMESTAMP DEFAULT NOW()
 );
+
+-- Add missing columns to existing tables (migrations)
+ALTER TABLE banners ADD COLUMN IF NOT EXISTS subtitle TEXT;
+ALTER TABLE banners ALTER COLUMN image_filename SET NOT NULL;
 
 -- Create indexes for better query performance
 CREATE INDEX IF NOT EXISTS idx_images_is_published ON images(is_published);

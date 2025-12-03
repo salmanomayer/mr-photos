@@ -1,5 +1,4 @@
-import { useState, useEffect } from "react";
-import { Switch, Route, Redirect } from "wouter";
+import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -16,23 +15,8 @@ import AdminBanner from "@/pages/AdminBanner";
 import Home from "@/pages/Home";
 import GalleryHome from "@/pages/GalleryHome";
 
+// Auth is disabled: all routes are always accessible.
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        const response = await fetch("/api/auth/me");
-        setIsAuthenticated(response.ok);
-      } catch {
-        setIsAuthenticated(false);
-      }
-    };
-    checkAuth();
-  }, []);
-
-  if (isAuthenticated === null) return <div className="flex items-center justify-center h-screen">Loading...</div>;
-  if (!isAuthenticated) return <Redirect to="/login" />;
   return <Component />;
 }
 
@@ -40,6 +24,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
+      {/* Login route kept for compatibility, but not used when auth is disabled */}
       <Route path="/login" component={Login} />
       <Route path="/gallery" component={GalleryHome} />
       
