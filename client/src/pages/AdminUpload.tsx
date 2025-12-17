@@ -50,8 +50,13 @@ export default function AdminUpload() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editedTitles, setEditedTitles] = useState<Record<number, string>>({});
 
-  const { data: categories = [] } = useQuery({
+  type Category = { id: number; name: string };
+  const { data: categories = [] } = useQuery<Category[]>({
     queryKey: ["/api/categories"],
+    queryFn: async () => {
+      const res = await fetch("/api/categories");
+      return res.json();
+    },
   });
 
   const handleImageAnalyzed = async (file: File) => {

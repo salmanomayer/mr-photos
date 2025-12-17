@@ -1,6 +1,6 @@
 import { db } from "./db";
 import { users, categories, images, apiSettings, siteSettings, banners, type User, type InsertUser, type Category, type InsertCategory, type Image, type InsertImage, type ApiSettings, type InsertApiSettings, type SiteSettings, type InsertSiteSettings, type Banner, type InsertBanner } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 
 export interface IStorage {
@@ -9,6 +9,8 @@ export interface IStorage {
   createUser(user: InsertUser): Promise<User>;
   validatePassword(email: string, password: string): Promise<User | null>;
   updateUser(id: number, data: { name?: string; email?: string; password?: string }): Promise<User | undefined>;
+  getUsers(): Promise<User[]>;
+  deleteUser(id: number): Promise<boolean>;
   
   getCategories(): Promise<Category[]>;
   getCategory(id: number): Promise<Category | undefined>;
@@ -54,7 +56,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const hashedPassword = await bcrypt.hash(insertUser.password, 10);
+    const hashedPassword = await bcrypt.hash(insertUser.password, 12);
     const [user] = await db.insert(users).values({
       ...insertUser,
       password: hashedPassword,
@@ -75,11 +77,20 @@ export class DatabaseStorage implements IStorage {
     if (data.name) updateData.name = data.name;
     if (data.email) updateData.email = data.email;
     if (data.password) {
-      updateData.password = await bcrypt.hash(data.password, 10);
+      updateData.password = await bcrypt.hash(data.password, 12);
     }
     
     const [user] = await db.update(users).set(updateData).where(eq(users.id, id)).returning();
     return user;
+  }
+
+  async getUsers(): Promise<User[]> {
+    return db.select().from(users);
+  }
+
+  async deleteUser(id: number): Promise<boolean> {
+    const result = await db.delete(users).where(eq(users.id, id)).returning();
+    return result.length > 0;
   }
 
   async getCategories(): Promise<Category[]> {
@@ -141,13 +152,18 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getImagesByCategory(categoryId: number): Promise<Image[]> {
-    return db.select().from(images).where(eq(images.categoryId, categoryId));
+    const { sql } = await import("drizzle-orm");
+    return db
+      .select()
+      .from(images)
+      .where(sql`${images.categoryIds} @> ${JSON.stringify([categoryId])}::jsonb` as any);
   }
 
   async getApiSettings(userId: number, provider: string): Promise<ApiSettings | undefined> {
-    const [setting] = await db.select().from(apiSettings).where(
-      eq(apiSettings.userId, userId) && eq(apiSettings.provider, provider)
-    );
+    const [setting] = await db
+      .select()
+      .from(apiSettings)
+      .where(and(eq(apiSettings.userId, userId), eq(apiSettings.provider, provider)));
     return setting;
   }
 
@@ -173,9 +189,10 @@ export class DatabaseStorage implements IStorage {
 
   async setActiveApiProvider(userId: number, provider: string): Promise<void> {
     await db.update(apiSettings).set({ isActive: false }).where(eq(apiSettings.userId, userId));
-    await db.update(apiSettings).set({ isActive: true }).where(
-      eq(apiSettings.userId, userId) && eq(apiSettings.provider, provider)
-    );
+    await db
+      .update(apiSettings)
+      .set({ isActive: true })
+      .where(and(eq(apiSettings.userId, userId), eq(apiSettings.provider, provider)));
   }
 
   async getSiteSettings(): Promise<SiteSettings | null> {
@@ -186,10 +203,26 @@ export class DatabaseStorage implements IStorage {
   async updateSiteSettings(data: Partial<InsertSiteSettings>): Promise<SiteSettings> {
     const existing = await this.getSiteSettings();
     if (existing) {
-      const [updated] = await db.update(siteSettings).set(data).where(eq(siteSettings.id, existing.id)).returning();
+      const updateData: Partial<InsertSiteSettings> = {};
+      if (data.siteName !== undefined) updateData.siteName = data.siteName;
+      if (data.siteDescription !== undefined) updateData.siteDescription = data.siteDescription;
+      if (data.footerText !== undefined) updateData.footerText = data.footerText;
+      if (data.logoFilename !== undefined) updateData.logoFilename = data.logoFilename;
+
+      const [updated] = await db
+        .update(siteSettings)
+        .set(updateData as any)
+        .where(eq(siteSettings.id, existing.id))
+        .returning();
       return updated;
     } else {
-      const [created] = await db.insert(siteSettings).values(data as InsertSiteSettings).returning();
+      const createData: Partial<InsertSiteSettings> = {};
+      if (data.siteName !== undefined) createData.siteName = data.siteName;
+      if (data.siteDescription !== undefined) createData.siteDescription = data.siteDescription;
+      if (data.footerText !== undefined) createData.footerText = data.footerText;
+      if (data.logoFilename !== undefined) createData.logoFilename = data.logoFilename;
+
+      const [created] = await db.insert(siteSettings).values(createData as any).returning();
       return created;
     }
   }

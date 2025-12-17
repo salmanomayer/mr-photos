@@ -29,7 +29,7 @@ export function GalleryLayout({ children }: GalleryLayoutProps) {
 
   const siteName = siteSettings?.siteName || "MagicGallery";
   const siteDescription = siteSettings?.siteDescription || "Intelligent photo gallery with AI-powered organization and beautiful layouts.";
-  const footerText = siteSettings?.footerText || "© 2024 MagicGallery. All rights reserved.";
+  const footerText = siteSettings?.footerText || "© 2024 MagicGallery";
 
   return (
     <div className="min-h-screen bg-background">

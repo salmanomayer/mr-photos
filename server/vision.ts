@@ -125,15 +125,17 @@ async function analyzeWithGoogle(buffer: Buffer, apiKey: string, customCategorie
       else colors.push("neutral");
     });
 
-    const labelTexts = labels.map((l) => l.label);
+    const labelTexts = labels.map((l: { label: string; confidence: number }) => l.label);
+    const uniqueColors = Array.from(new Set(colors) as Set<string>);
+    const uniqueObjects = Array.from(new Set(objects) as Set<string>);
     return {
       labels,
       description: labelTexts.slice(0, 3).join(", "),
       suggestedCategory: suggestCategory(labelTexts, customCategories),
       suggestedCategoryMatches: scoreCategories(labelTexts, customCategories),
       extractedText: extractedText.trim(),
-      colors: [...new Set(colors)],
-      objects: [...new Set(objects)],
+      colors: uniqueColors,
+      objects: uniqueObjects,
     };
   } catch (error) {
     console.error("Google Vision API error:", error);
@@ -159,12 +161,11 @@ async function analyzeWithClarifai(buffer: Buffer, apiKey: string, customCategor
     if (result.status?.code !== 10000) throw new Error(result.status?.description || "Clarifai API error");
 
     const concepts = result.outputs?.[0]?.data?.concepts || [];
-    const labels = concepts.map((c: any) => ({
+    const labels: { label: string; confidence: number }[] = concepts.map((c: any) => ({
       label: c.name || "unknown",
       confidence: c.value || 0,
     }));
-
-    const labelTexts = labels.map((l) => l.label);
+    const labelTexts = labels.map((l: { label: string; confidence: number }) => l.label);
     return {
       labels,
       description: labelTexts.slice(0, 3).join(", "),
@@ -197,11 +198,11 @@ async function analyzeWithAzure(buffer: Buffer, apiKeyConfig: string, customCate
     if (!response.ok) throw new Error(`Azure error: ${response.statusText}`);
 
     const result = await response.json();
-    const tags = result.tags?.map((t: any) => ({ label: t.name, confidence: t.confidence })) || [];
+    const tags: { label: string; confidence: number }[] = result.tags?.map((t: any) => ({ label: t.name, confidence: t.confidence })) || [];
     const description = result.description?.captions?.[0]?.text || "Image analyzed";
     const objects = result.objects?.map((o: any) => o.object) || [];
 
-    const labelTexts = tags.map((t) => t.label);
+    const labelTexts = tags.map((t: { label: string; confidence: number }) => t.label);
     return {
       labels: tags,
       description,

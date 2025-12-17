@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { AdminLayout } from "@/components/AdminLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -144,6 +144,14 @@ export default function AdminSettings() {
     },
   });
 
+  useEffect(() => {
+    if (siteSettings) {
+      setSiteName(siteSettings.siteName ?? "");
+      setSiteDescription(siteSettings.siteDescription ?? "");
+      setFooterText(siteSettings.footerText ?? "");
+    }
+  }, [siteSettings?.siteName, siteSettings?.siteDescription, siteSettings?.footerText]);
+
   const providers = [
     { id: "google", name: "Google Vision API", url: "https://console.cloud.google.com" },
     { id: "clarifai", name: "Clarifai Community", url: "https://clarifai.com" },
@@ -243,9 +251,11 @@ export default function AdminSettings() {
       const response = await fetch("/api/site-settings/logo", { method: "POST", body: formData });
       if (response.ok) {
         queryClient.invalidateQueries({ queryKey: ["/api/site-settings"] });
-        toast({ title: "Success", description: "Logo uploaded" });
+        toast({ title: "Success", description: "Logo uploaded successfully" });
         setLogoFile(null);
         setLogoPreview(null);
+      } else {
+        toast({ title: "Error", description: "Failed to upload logo", variant: "destructive" });
       }
     } catch (error) {
       toast({ title: "Error", description: "Failed to upload logo", variant: "destructive" });
@@ -346,9 +356,72 @@ export default function AdminSettings() {
             <Card>
               <CardHeader><CardTitle>Site Information</CardTitle></CardHeader>
               <CardContent className="space-y-4">
-                <Input value={siteName || siteSettings?.siteName || ""} onChange={(e) => setSiteName(e.target.value)} placeholder="Site Name" />
-                <Textarea value={siteDescription || siteSettings?.siteDescription || ""} onChange={(e) => setSiteDescription(e.target.value)} placeholder="Description" rows={3} />
-                <Button onClick={() => updateSiteSettingsMutation.mutate({ siteName, siteDescription })} className="bg-[hsl(var(--sweet-green))] hover:bg-[hsl(var(--sweet-green)/0.9)] text-white">Save</Button>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Site Name</label>
+                  <div className="flex gap-2">
+                    <Input
+                      value={siteName}
+                      onChange={(e) => setSiteName(e.target.value)}
+                      placeholder="Site Name"
+                      className="flex-1"
+                      data-testid="input-site-name"
+                    />
+                    {siteName && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setSiteName("")}
+                        className="px-3"
+                        data-testid="button-clear-site-name"
+                      >
+                        Clear
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Description</label>
+                  <div className="flex gap-2">
+                    <Textarea
+                      value={siteDescription}
+                      onChange={(e) => setSiteDescription(e.target.value)}
+                      placeholder="Description"
+                      rows={3}
+                      className="flex-1"
+                      data-testid="textarea-site-description"
+                    />
+                    {siteDescription && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setSiteDescription("")}
+                        className="h-auto"
+                        data-testid="button-clear-site-description"
+                      >
+                        Clear
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => updateSiteSettingsMutation.mutate({ siteName, siteDescription })}
+                    className="bg-[hsl(var(--sweet-green))] hover:bg-[hsl(var(--sweet-green)/0.9)] text-white flex-1"
+                    data-testid="button-save-site-info"
+                  >
+                    Save
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setSiteName(siteSettings?.siteName ?? "");
+                      setSiteDescription(siteSettings?.siteDescription ?? "");
+                    }}
+                    data-testid="button-reset-site-info"
+                  >
+                    Reset
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           </>
@@ -364,12 +437,50 @@ export default function AdminSettings() {
             <Card>
               <CardHeader><CardTitle>Footer Text</CardTitle></CardHeader>
               <CardContent className="space-y-4">
-                <Textarea value={footerText || siteSettings?.footerText || ""} onChange={(e) => setFooterText(e.target.value)} placeholder="© 2024 MagicGallery" rows={4} />
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Footer Content</label>
+                  <div className="flex gap-2">
+                    <Textarea
+                      value={footerText}
+                      onChange={(e) => setFooterText(e.target.value)}
+                      placeholder="© 2024 MagicGallery"
+                      rows={4}
+                      className="flex-1"
+                      data-testid="textarea-footer-text"
+                    />
+                    {footerText && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setFooterText("")}
+                        className="h-auto"
+                        data-testid="button-clear-footer"
+                      >
+                        Clear
+                      </Button>
+                    )}
+                  </div>
+                </div>
                 <div className="bg-muted p-4 rounded-md">
                   <h3 className="font-medium mb-2">Preview</h3>
-                  <div className="text-sm text-muted-foreground border-t pt-2">{footerText || siteSettings?.footerText || "© 2024 MagicGallery"}</div>
+                  <div className="text-sm text-muted-foreground border-t pt-2">{footerText}</div>
                 </div>
-                <Button onClick={() => updateSiteSettingsMutation.mutate({ footerText })} className="bg-[hsl(var(--sweet-green))] hover:bg-[hsl(var(--sweet-green)/0.9)] text-white">Save</Button>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => updateSiteSettingsMutation.mutate({ footerText })}
+                    className="bg-[hsl(var(--sweet-green))] hover:bg-[hsl(var(--sweet-green)/0.9)] text-white flex-1"
+                    data-testid="button-save-footer"
+                  >
+                    Save
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => setFooterText(siteSettings?.footerText ?? "")}
+                    data-testid="button-reset-footer"
+                  >
+                    Reset
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           </>

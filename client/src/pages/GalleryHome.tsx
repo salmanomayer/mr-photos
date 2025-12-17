@@ -14,10 +14,18 @@ export default function GalleryHome() {
 
   const { data: images = [] as GalleryImage[], isLoading: imagesLoading } = useQuery<GalleryImage[]>({
     queryKey: ["/api/gallery/images"],
+    queryFn: async () => {
+      const res = await fetch("/api/gallery/images");
+      return res.json();
+    },
   });
 
   const { data: categories = [] as Category[] } = useQuery<Category[]>({
     queryKey: ["/api/categories"],
+    queryFn: async () => {
+      const res = await fetch("/api/categories");
+      return res.json();
+    },
   });
 
   const categoriesWithImageCount = useMemo(() => {
@@ -57,10 +65,10 @@ export default function GalleryHome() {
 
   return (
     <GalleryLayout>
-      <div className="container mx-auto px-4 py-8">
+      <div className="container mx-auto px-3 md:px-4 py-4 md:py-8">
         {categoriesWithImageCount.length > 0 && (
-          <div className="mb-8">
-            <h2 className="text-2xl font-bold mb-4">Filter by Category</h2>
+          <div className="mb-6 md:mb-8">
+            <h2 className="text-xl md:text-2xl font-bold mb-3 md:mb-4">Filter by Category</h2>
             <div className="flex flex-wrap gap-2">
               <Badge
                 variant={selectedCategoryId === null ? "default" : "outline"}
@@ -86,17 +94,17 @@ export default function GalleryHome() {
         )}
       </div>
 
-      <div className="container mx-auto px-4 py-12">
+      <div className="container mx-auto px-3 md:px-4 py-6 md:py-12">
         {imagesLoading ? (
           <div className="flex justify-center items-center py-20">
             <Loader2 className="h-8 w-8 animate-spin" />
           </div>
         ) : filteredImages.length === 0 ? (
           <div className="text-center py-20 text-muted-foreground">
-            <p className="text-lg">No images found</p>
+            <p className="text-base md:text-lg">No images found</p>
           </div>
         ) : (
-          <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-4 space-y-4">
+          <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-3 sm:gap-4 space-y-3 sm:space-y-4">
             {filteredImages.map((image: GalleryImage, index: number) => (
               <div
                 key={image.id}
@@ -107,7 +115,7 @@ export default function GalleryHome() {
                 <div className="relative overflow-hidden bg-muted aspect-auto">
                   <img
                     src={`/uploads/${image.filename}`}
-                    alt={image.title}
+                    alt={image.title ?? undefined}
                     className="w-full h-auto object-cover hover:scale-105 transition-transform duration-300"
                   />
                   <div className="absolute inset-0 bg-black/60 opacity-0 hover:opacity-100 transition-opacity flex flex-col justify-end p-4">
@@ -135,13 +143,13 @@ export default function GalleryHome() {
         image={
           selectedImageIndex !== null && selectedImageIndex < filteredImages.length
             ? {
-                id: filteredImages[selectedImageIndex].id,
+                id: String(filteredImages[selectedImageIndex].id),
                 src: `/uploads/${filteredImages[selectedImageIndex].filename}`,
-                title: filteredImages[selectedImageIndex].title,
-                description: filteredImages[selectedImageIndex].description,
-                location: filteredImages[selectedImageIndex].location,
-                date: filteredImages[selectedImageIndex].dateTaken,
-                camera: filteredImages[selectedImageIndex].camera,
+                title: filteredImages[selectedImageIndex].title ?? filteredImages[selectedImageIndex].originalName,
+                description: filteredImages[selectedImageIndex].description ?? undefined,
+                location: filteredImages[selectedImageIndex].location ?? undefined,
+                date: filteredImages[selectedImageIndex].dateTaken ?? undefined,
+                camera: filteredImages[selectedImageIndex].camera ?? undefined,
                 aiLabels: filteredImages[selectedImageIndex].aiLabels?.map((l) => l.label) || [],
               }
             : undefined

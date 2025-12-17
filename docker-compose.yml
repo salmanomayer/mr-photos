@@ -1,19 +1,20 @@
 
+
 services:
   postgres:
     image: postgres:16-alpine
     container_name: magicgallery-db
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-magicgallery}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-magicgallery_password}
-      POSTGRES_DB: ${POSTGRES_DB:-magicgallery}
+      POSTGRES_USER: magicgallery
+      POSTGRES_PASSWORD: magicgallery_password
+      POSTGRES_DB: magicgallery_db
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/init.sql:/docker-entrypoint-initdb.d/01-init.sql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-magicgallery}"]
+      test: ["CMD-SHELL", "pg_isready -U magicgallery -d magicgallery_db"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -24,25 +25,25 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      args:
-        NODE_ENV: production
     container_name: magicgallery-app
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      NODE_ENV: ${NODE_ENV:-production}
+      NODE_ENV: production
       PORT: 5000
-      DATABASE_URL: postgresql://${POSTGRES_USER:-magicgallery}:${POSTGRES_PASSWORD:-magicgallery_password}@postgres:5432/${POSTGRES_DB:-magicgallery}
+      DATABASE_URL: postgresql://magicgallery:magicgallery_password@postgres:5432/magicgallery_db
       PGHOST: postgres
       PGPORT: 5432
-      PGUSER: ${POSTGRES_USER:-magicgallery}
-      PGPASSWORD: ${POSTGRES_PASSWORD:-magicgallery_password}
-      PGDATABASE: ${POSTGRES_DB:-magicgallery}
-      SESSION_SECRET: ${SESSION_SECRET:-your-super-secret-session-key-change-in-production}
-      GOOGLE_VISION_API_KEY: ${GOOGLE_VISION_API_KEY:-}
+      PGUSER: magicgallery
+      PGPASSWORD: magicgallery_password
+      PGDATABASE: magicgallery_db
+      SESSION_SECRET: changeme-please-set-strong-secret
+      DISABLE_AUTH: "false"
+      COOKIE_SECURE: "false"
+      GOOGLE_VISION_API_KEY: 
     ports:
-      - "${APP_PORT:-5000}:5000"
+      - "5000:5000"
     volumes:
       - ./uploads:/app/uploads
     networks:

@@ -15,12 +15,12 @@ interface Banner {
 export function HeroSlider() {
   const [currentSlide, setCurrentSlide] = useState(0);
 
-  const { data: banners = [], isLoading } = useQuery({
+  const { data: banners = [], isLoading } = useQuery<Banner[]>({
     queryKey: ["/api/banners"],
     queryFn: async () => {
       const res = await fetch("/api/banners");
       if (!res.ok) throw new Error("Failed to fetch banners");
-      const all = await res.json();
+      const all: Banner[] = await res.json();
       return all.filter((b: Banner) => b.isActive);
     },
   });
@@ -163,7 +163,7 @@ export function HeroSlider() {
       </Button>
 
       <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-20 flex gap-2">
-        {slides.map((_, index) => (
+        {slides.map((_: any, index: number) => (
           <button
             key={index}
             className={`h-2 rounded-full transition-all duration-300 ${

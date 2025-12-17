@@ -8,7 +8,7 @@ import exifr from "exifr";
 import { storage } from "./storage";
 import { sessionMiddleware, requireAuth, getCurrentUser } from "./auth";
 import { analyzeImageBuffer } from "./vision";
-import { loginSchema, insertCategorySchema, profileUpdateSchema, insertApiSettingsSchema, insertBannerSchema } from "@shared/schema";
+import { loginSchema, insertCategorySchema, profileUpdateSchema, insertApiSettingsSchema, insertBannerSchema, signupSchema } from "@shared/schema";
 import { z } from "zod";
 
 const uploadDir = path.join(process.cwd(), "uploads");
@@ -45,13 +45,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
     next();
   }, express.static(uploadDir));
 
+  const loginAttempts = new Map<string, { count: number; lastAttempt: number }>();
+  function isRateLimited(ip: string) {
+    const now = Date.now();
+    const record = loginAttempts.get(ip);
+    if (!record) return false;
+    if (now - record.lastAttempt > 15 * 60 * 1000) {
+      loginAttempts.delete(ip);
+      return false;
+    }
+    return record.count >= 10;
+  }
+  function recordAttempt(ip: string, success: boolean) {
+    const now = Date.now();
+    const record = loginAttempts.get(ip) || { count: 0, lastAttempt: now };
+    if (!success) {
+      record.count += 1;
+      record.lastAttempt = now;
+      loginAttempts.set(ip, record);
+    } else {
+      loginAttempts.delete(ip);
+    }
+  }
+
   // Auth routes
   app.post("/api/auth/login", async (req: Request, res: Response) => {
     try {
+      const ip = req.headers["x-forwarded-for"]?.toString().split(",")[0] || req.socket.remoteAddress || "unknown";
+      if (process.env.DISABLE_AUTH !== "true" && isRateLimited(ip)) {
+        return res.status(429).json({ error: "Too many attempts. Try again later." });
+      }
       const { email, password } = loginSchema.parse(req.body);
       const user = await storage.validatePassword(email, password);
       
       if (!user) {
+        recordAttempt(ip, false);
         return res.status(401).json({ error: "Invalid email or password" });
       }
 
@@ -59,6 +87,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       req.session.userEmail = user.email;
       req.session.userName = user.name;
 
+      recordAttempt(ip, true);
       res.json({
         user: {
           id: user.id,
@@ -76,6 +105,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/auth/signup", async (req: Request, res: Response) => {
+    try {
+      const data = signupSchema.parse(req.body);
+      const existing = await storage.getUserByEmail(data.email);
+      if (existing) {
+        return res.status(400).json({ error: "Email already in use" });
+      }
+      const user = await storage.createUser({ email: data.email, password: data.password, name: data.name });
+      req.session.userId = user.id;
+      req.session.userEmail = user.email;
+      req.session.userName = user.name;
+      res.status(201).json({
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          role: user.role,
+        },
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors[0].message });
+      }
+      console.error("Signup error:", error);
+      res.status(500).json({ error: "Signup failed" });
+    }
+  });
+
   app.post("/api/auth/logout", (req: Request, res: Response) => {
     req.session.destroy((err) => {
       if (err) {
@@ -87,6 +144,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.get("/api/auth/me", (req: Request, res: Response) => {
+    if (process.env.DISABLE_AUTH === "true") {
+      return res.json({ user: { id: 0, email: "demo@local", name: "Demo User" } });
+    }
     const user = getCurrentUser(req);
     if (!user) {
       return res.status(401).json({ error: "Not authenticated" });
@@ -102,6 +162,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const data = profileUpdateSchema.parse(req.body);
 
       // Verify current password
+      if (!user.email) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
       const validUser = await storage.validatePassword(user.email, data.currentPassword);
       if (!validUser) {
         return res.status(401).json({ error: "Current password is incorrect" });
@@ -144,6 +207,80 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       console.error("Update profile error:", error);
       res.status(500).json({ error: "Failed to update profile" });
+    }
+  });
+
+  // Users CRUD (admin)
+  app.get("/api/users", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const usersList = await storage.getUsers();
+      res.json(usersList.map(u => ({ id: u.id, name: u.name, email: u.email, role: u.role })));
+    } catch (error) {
+      console.error("Get users error:", error);
+      res.status(500).json({ error: "Failed to fetch users" });
+    }
+  });
+
+  app.post("/api/users", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const data = signupSchema.parse(req.body);
+      const existing = await storage.getUserByEmail(data.email);
+      if (existing) {
+        return res.status(400).json({ error: "Email already in use" });
+      }
+      const user = await storage.createUser({ email: data.email, password: data.password, name: data.name });
+      res.status(201).json({ id: user.id, name: user.name, email: user.email, role: user.role });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors[0].message });
+      }
+      console.error("Create user error:", error);
+      res.status(500).json({ error: "Failed to create user" });
+    }
+  });
+
+  app.put("/api/users/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const bodySchema = z.object({
+        name: z.string().min(1).optional(),
+        email: z.string().email().optional(),
+        password: z.string().min(6).optional(),
+      });
+      const data = bodySchema.parse(req.body);
+
+      if (data.email) {
+        const existing = await storage.getUserByEmail(data.email);
+        if (existing && existing.id !== id) {
+          return res.status(400).json({ error: "Email already in use" });
+        }
+      }
+
+      const updated = await storage.updateUser(id, data);
+      if (!updated) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      res.json({ id: updated.id, name: updated.name, email: updated.email, role: updated.role });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors[0].message });
+      }
+      console.error("Update user error:", error);
+      res.status(500).json({ error: "Failed to update user" });
+    }
+  });
+
+  app.delete("/api/users/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const deleted = await storage.deleteUser(id);
+      if (!deleted) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Delete user error:", error);
+      res.status(500).json({ error: "Failed to delete user" });
     }
   });
 
@@ -211,7 +348,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "No image file provided" });
       }
 
-      const user = getCurrentUser(req);
+      let user = getCurrentUser(req);
+      if (!user && process.env.DISABLE_AUTH === "true") {
+        const admin = await storage.getUserByEmail("admin@example.com");
+        if (admin) {
+          user = { id: admin.id, email: admin.email, name: admin.name } as any;
+        }
+      }
       if (!user) return res.status(401).json({ error: "Not authenticated" });
 
       const filePath = req.file.path;
@@ -445,7 +588,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // API Settings routes
   app.get("/api/settings", requireAuth, async (req: Request, res: Response) => {
     try {
-      const user = getCurrentUser(req);
+      let user = getCurrentUser(req);
+      if (!user && process.env.DISABLE_AUTH === "true") {
+        const admin = await storage.getUserByEmail("admin@example.com");
+        if (admin) {
+          user = { id: admin.id, email: admin.email, name: admin.name } as any;
+        }
+      }
       if (!user) return res.status(401).json({ error: "Not authenticated" });
       
       const settings = await storage.getApiSettingsByUserId(user.id);
@@ -458,7 +607,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/settings", requireAuth, async (req: Request, res: Response) => {
     try {
-      const user = getCurrentUser(req);
+      let user = getCurrentUser(req);
+      if (!user && process.env.DISABLE_AUTH === "true") {
+        const admin = await storage.getUserByEmail("admin@example.com");
+        if (admin) {
+          user = { id: admin.id, email: admin.email, name: admin.name } as any;
+        }
+      }
       if (!user) return res.status(401).json({ error: "Not authenticated" });
 
       const data = insertApiSettingsSchema.parse({
@@ -479,7 +634,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/settings/:id", requireAuth, async (req: Request, res: Response) => {
     try {
-      const user = getCurrentUser(req);
+      let user = getCurrentUser(req);
+      if (!user && process.env.DISABLE_AUTH === "true") {
+        const admin = await storage.getUserByEmail("admin@example.com");
+        if (admin) {
+          user = { id: admin.id, email: admin.email, name: admin.name } as any;
+        }
+      }
       if (!user) return res.status(401).json({ error: "Not authenticated" });
 
       const id = parseInt(req.params.id);
@@ -510,7 +671,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/settings/:id/activate", requireAuth, async (req: Request, res: Response) => {
     try {
-      const user = getCurrentUser(req);
+      let user = getCurrentUser(req);
+      if (!user && process.env.DISABLE_AUTH === "true") {
+        const admin = await storage.getUserByEmail("admin@example.com");
+        if (admin) {
+          user = { id: admin.id, email: admin.email, name: admin.name } as any;
+        }
+      }
       if (!user) return res.status(401).json({ error: "Not authenticated" });
 
       const id = parseInt(req.params.id);

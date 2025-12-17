@@ -17,7 +17,7 @@ export default function AdminProfile() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
 
-  const { data: user } = useQuery({
+  const { data: user } = useQuery<{ user?: { id: number; email: string; name: string; role?: string } }>({
     queryKey: ["/api/auth/me"],
   });
 
@@ -75,7 +75,7 @@ export default function AdminProfile() {
 
   const handleLogout = async () => {
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
+      await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
       setLocation("/login");
     } catch (error) {
       toast({

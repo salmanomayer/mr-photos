@@ -24,6 +24,20 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Trash2, Eye, CheckCircle, Loader2 } from "lucide-react";
 
+type ImageListItem = {
+  id: number;
+  filename: string;
+  title: string | null;
+  isPublished: boolean;
+  categoryId?: number;
+  dateTaken?: string | null;
+  camera?: string | null;
+  location?: string | null;
+  aiLabels?: { label: string; confidence: number }[];
+};
+
+type CategoryItem = { id: number; name: string };
+
 export default function AdminImagesNew() {
   const { toast } = useToast();
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
@@ -32,7 +46,7 @@ export default function AdminImagesNew() {
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterCategory, setFilterCategory] = useState("all");
 
-  const { data: images = [], isLoading } = useQuery({
+  const { data: images = [], isLoading } = useQuery<ImageListItem[]>({
     queryKey: ["/api/images"],
     queryFn: async () => {
       const res = await fetch("/api/images");
@@ -40,7 +54,7 @@ export default function AdminImagesNew() {
     },
   });
 
-  const { data: categories = [] } = useQuery({
+  const { data: categories = [] } = useQuery<CategoryItem[]>({
     queryKey: ["/api/categories"],
   });
 

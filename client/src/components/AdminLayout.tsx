@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -63,6 +63,11 @@ const menuItems = [
     icon: FolderOpen,
   },
   {
+    title: "Users",
+    url: "/admin/users",
+    icon: User,
+  },
+  {
     title: "Settings",
     url: "/admin/settings",
     icon: Settings,
@@ -81,7 +86,15 @@ interface AdminLayoutProps {
 
 export function AdminLayout({ children }: AdminLayoutProps) {
   const [location, setLocation] = useLocation();
-  const [expandedSettings, setExpandedSettings] = useState(location.startsWith("/admin/settings"));
+  const settingsUrls = menuItems.find((item) => item.title === "Settings")?.submenu?.map((s) => s.url) ?? [];
+  const [expandedSettings, setExpandedSettings] = useState(
+    location.startsWith("/admin/settings") || settingsUrls.includes(location)
+  );
+
+  useEffect(() => {
+    const shouldExpand = location.startsWith("/admin/settings") || settingsUrls.includes(location);
+    setExpandedSettings(shouldExpand);
+  }, [location]);
 
   const { data: siteSettings } = useQuery({
     queryKey: ["/api/site-settings"],
@@ -96,7 +109,10 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     },
   });
 
+  const siteName = siteSettings?.siteName || "MagicGallery";
+  const logoFilename = siteSettings?.logoFilename;
   const footerText = siteSettings?.footerText || "© 2024 MagicGallery";
+  const logoSrc = logoFilename ? `/uploads/${logoFilename}` : null;
 
   const style = {
     "--sidebar-width": "16rem",
@@ -109,11 +125,20 @@ export function AdminLayout({ children }: AdminLayoutProps) {
         <Sidebar>
           <SidebarHeader className="border-b px-6 py-4">
             <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-md bg-primary flex items-center justify-center">
-                <Images className="h-5 w-5 text-primary-foreground" />
-              </div>
+              {logoSrc ? (
+                <img
+                  src={logoSrc}
+                  alt={siteName}
+                  className="h-8 w-8 object-contain"
+                  data-testid="img-admin-logo"
+                />
+              ) : (
+                <div className="h-8 w-8 rounded-md bg-primary flex items-center justify-center">
+                  <Images className="h-5 w-5 text-primary-foreground" />
+                </div>
+              )}
               <div>
-                <h1 className="font-semibold text-sm">MagicGallery</h1>
+                <h1 className="font-semibold text-sm" data-testid="text-admin-site-name">{siteName}</h1>
                 <p className="text-xs text-muted-foreground">Admin Panel</p>
               </div>
             </div>
@@ -129,6 +154,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
                         <>
                           <SidebarMenuButton
                             onClick={() => setExpandedSettings(!expandedSettings)}
+                            isActive={location.startsWith("/admin/settings") || settingsUrls.includes(location)}
                             data-testid={`nav-${item.title.toLowerCase()}`}
                             className="cursor-pointer"
                           >

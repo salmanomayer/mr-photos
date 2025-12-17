@@ -40,12 +40,20 @@ export function CategoryManager() {
   const [newCategory, setNewCategory] = useState("");
   const [expandedCategoryId, setExpandedCategoryId] = useState<number | null>(null);
 
-  const { data: categories = [], isLoading } = useQuery({
+  const { data: categories = [], isLoading } = useQuery<Category[]>({
     queryKey: ["/api/categories"],
+    queryFn: async () => {
+      const res = await fetch("/api/categories");
+      return res.json();
+    },
   });
 
-  const { data: allImages = [] } = useQuery({
+  const { data: allImages = [] } = useQuery<CategoryImage[]>({
     queryKey: ["/api/images"],
+    queryFn: async () => {
+      const res = await fetch("/api/images");
+      return res.json();
+    },
   });
 
   const createMutation = useMutation({

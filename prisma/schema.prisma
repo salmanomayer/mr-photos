@@ -1,0 +1,116 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        Int     @id @default(autoincrement())
+  email     String  @unique
+  password  String
+  name      String?
+  role      String  @default("admin")
+  createdAt DateTime @default(now())
+
+  images       Image[]
+  apiSettings  ApiSettings[]
+
+  @@map("users")
+}
+
+model Session {
+  sid    String   @id
+  sess   Json
+  expire DateTime
+
+  @@map("sessions")
+}
+
+model Category {
+  id          Int     @id @default(autoincrement())
+  name        String  @unique
+  description String?
+  color       String  @default("#6366f1")
+  imageCount  Int     @default(0)
+  createdAt   DateTime @default(now())
+
+  @@map("categories")
+}
+
+model Image {
+  id            Int     @id @default(autoincrement())
+  filename      String
+  originalName  String
+  title         String?
+  description   String?
+  categoryIds   Int[]   @default([])
+  aiLabels      Json[]  @default([])
+  aiDescription String?
+  extractedText String?
+  exifData      Json?
+  location      String?
+  dateTaken     String?
+  camera        String?
+  width         Int?
+  height        Int?
+  fileSize      Int?
+  mimeType      String?
+  isPublished   Boolean @default(false)
+  uploadedBy    Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now())
+
+  uploadedByUser User? @relation(fields: [uploadedBy], references: [id])
+
+  @@index([isPublished])
+  @@index([uploadedBy])
+  @@index([createdAt(sort: Desc)])
+  @@map("images")
+}
+
+model ApiSettings {
+  id                 Int     @id @default(autoincrement())
+  userId             Int
+  provider           String
+  apiKey             String
+  additionalConfig   Json    @default("{}")
+  isActive           Boolean @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("api_settings")
+}
+
+model SiteSettings {
+  id               Int     @id @default(autoincrement())
+  siteName         String  @default("MagicGallery")
+  logoFilename     String?
+  footerText       String?
+  footerLinks      Json[]  @default([])
+  headerNav        Json[]  @default([])
+  siteDescription  String?
+  updatedAt        DateTime @default(now())
+
+  @@map("site_settings")
+}
+
+model Banner {
+  id            Int     @id @default(autoincrement())
+  title         String
+  description   String?
+  imageFilename String?
+  linkUrl       String?
+  isActive      Boolean @default(true)
+  displayOrder  Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now())
+
+  @@map("banners")
+}

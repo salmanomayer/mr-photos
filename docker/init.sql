@@ -1,4 +1,9 @@
 -- MagicGallery Database Schema
+-- Note: The role "magicgallery" is automatically created by PostgreSQL via POSTGRES_USER env var
+
+-- Ensure we're creating tables in the correct database
+-- The database is created via POSTGRES_DB environment variable, 
+-- but we ensure tables go into the right place
 
 -- Create users table
 CREATE TABLE IF NOT EXISTS users (
@@ -80,17 +85,17 @@ CREATE TABLE IF NOT EXISTS site_settings (
 CREATE TABLE IF NOT EXISTS banners (
   id SERIAL PRIMARY KEY,
   title TEXT NOT NULL,
-  subtitle TEXT,
-  image_filename TEXT NOT NULL,
   description TEXT,
+  image_filename TEXT,
+  link_url TEXT,
   is_active BOOLEAN DEFAULT TRUE,
+  display_order INTEGER,
   created_at TIMESTAMP DEFAULT NOW(),
   updated_at TIMESTAMP DEFAULT NOW()
 );
 
--- Add missing columns to existing tables (migrations)
+-- Align schema with application expectations
 ALTER TABLE banners ADD COLUMN IF NOT EXISTS subtitle TEXT;
-ALTER TABLE banners ALTER COLUMN image_filename SET NOT NULL;
 
 -- Create indexes for better query performance
 CREATE INDEX IF NOT EXISTS idx_images_is_published ON images(is_published);
@@ -103,12 +108,20 @@ CREATE INDEX IF NOT EXISTS idx_sessions_expire ON sessions(expire);
 -- Insert default admin user (email: admin@example.com, password: Admin123!)
 -- Password hash for "Admin123!" using bcryptjs
 INSERT INTO users (email, password, name, role) 
-VALUES ('admin@example.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcg7b3XeKeUxWdeS86E36DY5dJe', 'Admin', 'admin')
+VALUES 
+('salmanom@gmail.com', '$2b$10$Y9F0amTcR6RsJEJQS/HbAeBogaeHGZxgRozSPV95VCjVl2AZyV8ki', 'Admin', 'admin'),
+('admin@gmail.com', '$2b$10$a1DWvO/TKgmWuK3/WmKKH.McV7e4zqKyzFXG/jDsC1dcO2qjMCacm', 'admin@gmail.com', 'admin')
 ON CONFLICT (email) DO NOTHING;
 
 -- Insert default site settings
-INSERT INTO site_settings (site_name, site_description, footer_text)
-VALUES ('MagicGallery', 'Intelligent photo gallery with AI-powered organization and beautiful layouts.', '© 2024 MagicGallery. All rights reserved.')
+INSERT INTO site_settings (site_name, site_description, footer_text, logo_filename)
+VALUES ('Magic Gallery', 'Intelligent photo gallery with AI-powered organization and beautiful layouts.', '© 2024 MR PHOTO. All rights reserved.', NULL)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO banners (title, description, image_filename, link_url, is_active, display_order, subtitle)
+VALUES 
+('Forest Sunlight Nature Photo', NULL, '1765450754831-676660720.png', NULL, TRUE, NULL, NULL),
+('Landscape Sunset Mountains', NULL, '1765451152301-99980222.png', NULL, TRUE, NULL, NULL)
 ON CONFLICT DO NOTHING;
 
 -- Insert default categories

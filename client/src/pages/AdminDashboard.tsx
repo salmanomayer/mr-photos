@@ -5,8 +5,11 @@ import { Upload, Images, FolderOpen } from "lucide-react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 
+type ImageItem = { id: number; isPublished: boolean };
+type CategoryItem = { id: number; name: string };
+
 export default function AdminDashboard() {
-  const { data: imagesData = [] } = useQuery({
+  const { data: imagesData = [] } = useQuery<ImageItem[]>({
     queryKey: ["/api/images"],
     queryFn: async () => {
       const res = await fetch("/api/images");
@@ -14,7 +17,7 @@ export default function AdminDashboard() {
     },
   });
 
-  const { data: categories = [] } = useQuery({
+  const { data: categories = [] } = useQuery<CategoryItem[]>({
     queryKey: ["/api/categories"],
   });
 
@@ -27,15 +30,15 @@ export default function AdminDashboard() {
 
   return (
     <AdminLayout>
-      <div className="space-y-6">
+      <div className="space-y-4 md:space-y-6">
         <div>
-          <h1 className="text-3xl font-bold mb-2">Dashboard</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl md:text-3xl font-bold mb-2">Dashboard</h1>
+          <p className="text-sm md:text-base text-muted-foreground">
             Welcome to your photo management admin panel
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6">
           <Card className="p-6">
             <div className="flex items-center justify-between mb-4">
               <div className="h-12 w-12 rounded-md bg-primary/10 flex items-center justify-center">
@@ -81,9 +84,9 @@ export default function AdminDashboard() {
           </Card>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <Card className="p-6">
-            <h3 className="font-semibold mb-4">Quick Actions</h3>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 md:gap-6">
+          <Card className="p-4 md:p-6">
+            <h3 className="font-semibold mb-4 text-sm md:text-base">Quick Actions</h3>
             <div className="space-y-3">
               <Link href="/admin/upload">
                 <Button className="w-full justify-start" data-testid="button-quick-upload">
@@ -106,9 +109,9 @@ export default function AdminDashboard() {
             </div>
           </Card>
 
-          <Card className="p-6">
-            <h3 className="font-semibold mb-4">Summary</h3>
-            <div className="space-y-3 text-sm">
+          <Card className="p-4 md:p-6">
+            <h3 className="font-semibold mb-4 text-sm md:text-base">Summary</h3>
+            <div className="space-y-3 text-xs md:text-sm">
               <div className="flex items-start gap-3">
                 <div className="h-2 w-2 rounded-full bg-primary mt-1.5" />
                 <div className="flex-1">
